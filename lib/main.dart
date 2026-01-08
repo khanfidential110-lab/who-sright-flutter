@@ -1,43 +1,31 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:flutter/services.dart';
+import 'package:provider/provider.dart';
+import 'providers/app_state.dart';
 import 'screens/home_screen.dart';
+import 'screens/api_key_screen.dart';
 
 void main() {
-  runApp(const MyApp());
+  WidgetsFlutterBinding.ensureInitialized();
+  runApp(
+    ChangeNotifierProvider(
+      create: (_) => AppState(),
+      child: const MyApp(),
+    ),
+  );
 }
-
-// Simple Theme Controller
-class ThemeController extends ChangeNotifier {
-  ThemeMode themeMode = ThemeMode.dark;
-
-  bool get isDarkMode => themeMode == ThemeMode.dark;
-
-  void toggleTheme() {
-    themeMode = isDarkMode ? ThemeMode.light : ThemeMode.dark;
-    notifyListeners();
-  }
-}
-
-final themeController = ThemeController();
 
 class MyApp extends StatelessWidget {
   const MyApp({super.key});
 
   @override
   Widget build(BuildContext context) {
-    return ListenableBuilder(
-      listenable: themeController,
-      builder: (context, child) {
-        return MaterialApp(
-          title: "Who's Right",
-          debugShowCheckedModeBanner: false,
-          themeMode: themeController.themeMode,
-          theme: _buildLightTheme(),
-          darkTheme: _buildDarkTheme(),
-          home: const MainWrapper(),
-        );
-      },
+    return MaterialApp(
+      title: "Who's Right",
+      debugShowCheckedModeBanner: false,
+      theme: _buildDarkTheme(),
+      home: const AppInitializer(),
     );
   }
 
@@ -50,7 +38,6 @@ class MyApp extends StatelessWidget {
         primary: Color(0xFF8B5CF6),
         secondary: Color(0xFFD946EF),
         surface: Color(0xFF1F1F29),
-        background: Color(0xFF0A0A0F),
       ),
       useMaterial3: true,
       appBarTheme: const AppBarTheme(
@@ -60,57 +47,68 @@ class MyApp extends StatelessWidget {
       ),
     );
   }
-
-  ThemeData _buildLightTheme() {
-    return ThemeData(
-      brightness: Brightness.light,
-      scaffoldBackgroundColor: const Color(0xFFF5F5F7), // Apple-like grey
-      textTheme: GoogleFonts.interTextTheme(ThemeData.light().textTheme),
-      colorScheme: const ColorScheme.light(
-        primary: Color(0xFF7C3AED), // Slightly darker purple for contrast
-        secondary: Color(0xFFC026D3),
-        surface: Colors.white,
-        background: Color(0xFFF5F5F7),
-      ),
-      useMaterial3: true,
-      appBarTheme: const AppBarTheme(
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        systemOverlayStyle: SystemUiOverlayStyle.dark,
-        iconTheme: IconThemeData(color: Colors.black),
-      ),
-    );
-  }
 }
 
-class MainWrapper extends StatefulWidget {
-  const MainWrapper({super.key});
+/// Widget that handles app initialization
+class AppInitializer extends StatefulWidget {
+  const AppInitializer({super.key});
 
   @override
-  State<MainWrapper> createState() => _MainWrapperState();
+  State<AppInitializer> createState() => _AppInitializerState();
 }
 
-class _MainWrapperState extends State<MainWrapper> {
-  // Mock User State
-  bool isPremium = false;
-  int freeAnalysesLeft = 3;
-  
-  void upgradeToPremium() {
-    setState(() {
-      isPremium = true;
-    });
+class _AppInitializerState extends State<AppInitializer> {
+  bool _initialized = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _initialize();
+  }
+
+  Future<void> _initialize() async {
+    final appState = context.read<AppState>();
+    await appState.initialize();
+    setState(() => _initialized = true);
   }
 
   @override
   Widget build(BuildContext context) {
-    return HomeScreen(
-      isPremium: isPremium,
-      freeAnalysesLeft: freeAnalysesLeft,
-      onUpgrade: upgradeToPremium,
-      onUseAnalysis: () {
-         if (!isPremium && freeAnalysesLeft > 0) {
-           setState(() => freeAnalysesLeft--);
-         }
+    if (!_initialized) {
+      return const Scaffold(
+        backgroundColor: Color(0xFF0A0A0F),
+        body: Center(
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              CircularProgressIndicator(color: Color(0xFF8B5CF6)),
+              SizedBox(height: 20),
+              Text("Loading...", style: TextStyle(color: Colors.white60)),
+            ],
+          ),
+        ),
+      );
+    }
+
+    return Consumer<AppState>(
+      builder: (context, appState, _) {
+        // If no Gemini API key, show setup screen
+        if (!appState.hasGeminiKey) {
+          return const ApiKeyScreen();
+        }
+        
+        return HomeScreen(
+          isPremium: appState.isPremium,
+          freeAnalysesLeft: appState.freeAnalysesLeft,
+          totalAnalyses: appState.totalAnalyses,
+          winRate: appState.winRate,
+          onUpgrade: () {
+            // Navigate to paywall
+          },
+          onUseAnalysis: () {
+            appState.useAnalysis();
+          },
+        );
       },
     );
   }
