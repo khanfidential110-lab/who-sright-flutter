@@ -36,9 +36,12 @@ class ScreenshotAnalysisScreen extends StatelessWidget {
                 children: [
                   const Icon(Icons.verified_user, color: Color(0xFF10B981), size: 18),
                   const SizedBox(width: 10),
-                  Text(
-                    "Screenshots analyzed locally, never stored",
-                    style: TextStyle(color: Colors.white.withOpacity(0.7), fontSize: 13),
+                  Expanded(
+                    child: Text(
+                      "Screenshots analyzed locally, never stored",
+                      style: TextStyle(color: Colors.white.withOpacity(0.7), fontSize: 13),
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   ),
                 ],
               ),
